@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+    body{
+        background:beige;
+        font-family: 'Poppins', sans-serif;
+        color:#d3b2b2;
+    }
+
+    .wrapper{
+        max-width:1100px;
+        margin:auto;
+        margin-top:40px;
+    }
+
+    .glass-box{
+        background: rgba(213, 214, 231, 0.08);
+        backdrop-filter: blur(14px);
+        padding:30px;
+        border-radius:22px;
+        box-shadow:0 10px 22px rgba(0,0,0,0.45);
+    }
+
+    .heading{
+        text-align:center;
+        font-size:34px;
+        font-weight:600;
+    }
+
+    /* FORM */
+    .form-section{
+        background:#04040f;
+        padding:25px;
+        border-radius:18px;
+        box-shadow:0 6px 18px rgba(0,0,0,0.5);
+        margin-bottom:25px;
+    }
+    .form-label{ font-weight:500; }
+    .form-control{
+        background:#2c2c3e;
+        border:none;
+        color:#fff;
+        border-radius:12px;
+        padding:12px;
+    }
+
+    /* PRODUCT CARD */
+    .item-card{
+        background:#1b1b29;
+        border-radius:20px;
+        padding:20px;
+        display:flex;
+        gap:20px;
+        margin-bottom:20px;
+        box-shadow:0 6px 15px rgba(0,0,0,0.4);
+        transition:.3s;
+    }
+    .item-card img{
+        width:120px;
+        height:120px;
+        border-radius:15px;
+        object-fit:cover;
+    }
+
+    /* CART BUTTON */
+    #openCartBtn{
+        position:fixed;
+        bottom:25px;
+        right:25px;
+        background:#ffb300;
+        border-radius:50px;
+        padding:15px 22px;
+        color:#000;
+        z-index:1000;
+        display:flex;
+        align-items:center;
+        gap:10px;
+        font-weight:600;
+        box-shadow:0 6px 18px rgba(0,0,0,0.4);
+    }
+
+    /* SIDEBAR CART */
+    .cart-sidebar{
+        position:fixed;
+        top:0;
+        right:-380px;
+        width:350px;
+        height:100%;
+        background:#1e1e2d;
+        box-shadow:-5px 0 20px rgba(0,0,0,0.4);
+        padding:20px;
+        transition:.4s;
+        overflow-y:auto;
+        z-index:2000;
+    }
+    .cart-sidebar.active{ right:0; }
+
+    .cart-item{
+        display:flex;
+        gap:15px;
+        background:#2c2c3e;
+        padding:12px;
+        border-radius:12px;
+        margin-bottom:15px;
+    }
+    .cart-item img{
+        width:70px;
+        height:70px;
+        border-radius:10px;
+        object-fit:cover;
+    }
+</style>
+</head>
+<body>
+
+<!-- CART BUTTON -->
+<button id="openCartBtn">
+    <i class="bi bi-cart-fill"></i> Cart 
+    <span class="badge bg-danger" id="cartCount">0</span>
+</button>
+
+<div class="wrapper glass-box">
+    <h2 class="heading mb-4">Product Management</h2>
+
+    <!-- PRODUCT FORM -->
+    <div class="form-section">
+        <form id="productForm" class="row g-4">
+            <div class="col-md-6">
+                <label class="form-label">Product Name</label>
+                <input id="pname" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Price</label>
+                <input id="pprice" type="number" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Category</label>
+                <input id="pcategory" class="form-control" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label">Image URL</label>
+                <input id="pimage" class="form-control" required>
+            </div>
+            <div class="col-md-12">
+                <button id="saveBtn" class="btn btn-primary w-100">Add Product</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- SEARCH + SORT -->
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <input id="searchBox" class="form-control" placeholder="Search product..." onkeyup="showData()">
+        </div>
+        <div class="col-md-6">
+            <select id="sortSelect" class="form-control" onchange="showData()">
+                <option value="">Sort By</option>
+                <option value="name">Name (A-Z)</option>
+                <option value="priceLow">Price Low → High</option>
+                <option value="priceHigh">Price High → Low</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- PRODUCT LIST -->
+    <div id="productList"></div>
+</div>
+
+<!-- CART SIDEBAR -->
+<div id="cartSidebar" class="cart-sidebar">
+    <h4 class="text-center mb-3">Your Cart</h4>
+    <div id="cartItems"></div>
+</div>
+
+<script>
+const key = "productList";
+const cartKey = "cartList";
+let editIndex = null;
+
+window.onload = () => {
+    showData();
+    updateCartCount();
+};
+
+/* SAVE PRODUCT */
+productForm.addEventListener("submit", e => {
+    e.preventDefault();
+    let products = JSON.parse(localStorage.getItem(key)) || [];
+
+    const obj = {
+        pname: pname.value,
+        pprice: parseFloat(pprice.value),
+        pcategory: pcategory.value,
+        pimage: pimage.value
+    };
+
+    if(editIndex === null){
+        products.push(obj);
+    } else {
+        products[editIndex] = obj;
+        editIndex = null;
+        saveBtn.innerText = "Add Product";
+    }
+
+    localStorage.setItem(key, JSON.stringify(products));
+    productForm.reset();
+    showData();
+});
+
+/* DISPLAY PRODUCTS */
+function showData(){
+    let data = JSON.parse(localStorage.getItem(key)) || [];
+    let area = productList;
+    area.innerHTML = "";
+
+    let s = searchBox.value.toLowerCase();
+    data = data.filter(p =>
+        p.pname.toLowerCase().includes(s) ||
+        p.pcategory.toLowerCase().includes(s)
+    );
+
+    let sort = sortSelect.value;
+    if(sort==="name") data.sort((a,b)=>a.pname.localeCompare(b.pname));
+    if(sort==="priceLow") data.sort((a,b)=>a.pprice-b.pprice);
+    if(sort==="priceHigh") data.sort((a,b)=>b.pprice-a.pprice);
+
+    data.forEach((p,i)=>{
+        area.innerHTML += `
+        <div class='item-card'>
+            <img src='${p.pimage}'>
+
+            <div>
+                <h4>${p.pname}</h4>
+                <p>₹ ${p.pprice}</p>
+                <p class="text-secondary">Category: ${p.pcategory}</p>
+            </div>
+
+            <div class="ms-auto d-flex flex-column gap-2">
+                <button onclick="editProduct(${i})" class="btn btn-warning btn-sm">
+                    <i class="bi bi-pencil"></i>
+                </button>
+
+                <button onclick="deleteProduct(${i})" class="btn btn-danger btn-sm">
+                    <i class="bi bi-trash"></i>
+                </button>
+
+                <button onclick="addToCart(${i})" class="btn btn-success btn-sm">
+                    <i class="bi bi-cart-plus"></i>
+                </button>
+            </div>
+        </div>`;
+    });
+}
+
+/* EDIT PRODUCT */
+function editProduct(i){
+    let data = JSON.parse(localStorage.getItem(key)) || [];
+    let p = data[i];
+
+    pname.value = p.pname;
+    pprice.value = p.pprice;
+    pcategory.value = p.pcategory;
+    pimage.value = p.pimage;
+
+    editIndex = i;
+    saveBtn.innerText = "Update Product";
+}
+
+/* DELETE PRODUCT */
+function deleteProduct(i){
+    let data = JSON.parse(localStorage.getItem(key)) || [];
+    data.splice(i,1);
+    localStorage.setItem(key, JSON.stringify(data));
+    showData();
+}
+
+/* ADD TO CART */
+function addToCart(i){
+    let products = JSON.parse(localStorage.getItem(key)) || [];
+    let cart = JSON.parse(localStorage.getItem(cartKey)) || [];
+
+    cart.push(products[i]);
+    localStorage.setItem(cartKey, JSON.stringify(cart));
+
+    updateCartCount();
+    loadCartItems();
+}
+
+/* OPEN SIDEBAR */
+document.getElementById("openCartBtn").onclick = ()=>{
+    document.getElementById("cartSidebar").classList.toggle("active");
+    loadCartItems();
+};
+
+/* UPDATE CART COUNT */
+function updateCartCount(){
+    let cart = JSON.parse(localStorage.getItem(cartKey)) || [];
+    cartCount.innerText = cart.length;
+}
+
+/* SHOW CART ITEMS */
+function loadCartItems(){
+    let cart = JSON.parse(localStorage.getItem(cartKey)) || [];
+    cartItems.innerHTML = "";
+
+    cart.forEach((c,i)=>{
+        cartItems.innerHTML += `
+        <div class="cart-item">
+            <img src="${c.pimage}">
+            <div>
+                <h6>${c.pname}</h6>
+                <p>₹ ${c.pprice}</p>
+            </div>
+        </div>`;
+    });
+}
+</script>
+</body>
+</html>
